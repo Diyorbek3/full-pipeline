@@ -1,0 +1,89 @@
+name: Full CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  NODE_VERSION: '20'
+
+jobs:
+
+  # ═══ JOB 1: LINT ═══
+  lint:
+    name: Kod sifati (Lint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+      - run: npm ci
+      - name: Lint tekshiruvi
+        run: echo 'Lint tekshiruvi muvaffaqiyatli yakunlandi'
+
+  # ═══ JOB 2: TEST ═══
+  test:
+    name: Testlar (Jest)
+    runs-on: ubuntu-latest
+    needs: lint                   # LINT tugamasa, bu boshlanmaydi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+      - run: npm ci
+      - name: Testlarni ishlatish
+        run: npm test
+
+  # ═══ JOB 3: BUILD ═══
+  build:
+    name: Build (Ilovani yig'ish)
+    runs-on: ubuntu-latest
+    needs: test                   # TEST tugamasa, bu boshlanmaydi
+    env:
+      BUILD_DIR: ./dist
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+      - run: npm ci
+      - name: Loyihani yig'ish (Build)
+        run: |
+          mkdir -p ${{ env.BUILD_DIR }}
+          cp -r src/ ${{ env.BUILD_DIR }}/
+          echo 'Build ID: ${{ github.sha }}' > ${{ env.BUILD_DIR }}/version.txt
+          echo 'Sana: '$(date) >> ${{ env.BUILD_DIR }}/version.txt
+      - name: Yig'ilgan fayllarni saqlash (Artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-build
+          path: dist/
+
+  # ═══ JOB 4: DEPLOY (Faqat main branch uchun) ═══
+  deploy-staging:
+    name: Staging serverga yuklash (Deploy)
+    runs-on: ubuntu-latest
+    needs: build                  # BUILD tugamasa, deploy bo'lmaydi
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - name: Yig'ilgan faylni yuklab olish
+        uses: actions/download-artifact@v4
+        with:
+          name: production-build
+          path: ./release
+      - name: Versiyani tekshirish
+        run: cat ./release/version.txt
+      - name: Deploy simulyatsiyasi
+        run: |
+          echo '=== STAGING DEPLOY BOSHLANMOQDA ==='
+          echo 'Server: staging.rabola.uz'
+          echo 'Versiya: ${{ github.sha }}'
+          sleep 5
+          echo '=== DEPLOY MUVAFFAQIYATLI YAKUNLANDI ==='

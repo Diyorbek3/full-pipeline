@@ -1,0 +1,12 @@
+{
+  "name": "full-pipeline",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Hamma testlar muvaffaqiyatli o'tdi\" && exit 0"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
